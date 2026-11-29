@@ -545,6 +545,22 @@ def main():
     for t in top_ids:
         best = sorted([i for i, p in players.items() if p["team"] == t and model[i]["xmin"] >= 60 and p.get("status") == "a"], key=lambda i: -V(i))[:5]
         print("FORMPICKS", tform[t]["team"], sorted(fdr[t]), [(players[i]["web_name"], POS[players[i]["element_type"]], players[i]["now_cost"] / 10, players[i]["selected_by_percent"], players[i]["total_points"], players[i]["form"], model[i]["xmin"], round(V(i), 1)) for i in best])
+    try:
+        if lg_entry:
+            left_fx = {}
+            for fx in fixtures:
+                if fx.get("event") == cur_gw and not fx.get("finished_provisional") and not fx.get("finished"):
+                    for t in (fx["team_h"], fx["team_a"]):
+                        left_fx[t] = teams[fx["team_a"] if t == fx["team_h"] else fx["team_h"]]["short_name"]
+            st2 = get(f"leagues-classic/{lg_entry['id']}/standings/")["standings"]["results"][:16]
+            rows = []
+            for r in st2:
+                pk = get(f"entry/{r['entry']}/event/{cur_gw}/picks/")
+                left = [(players[x["element"]]["web_name"] + ("(C)" if x.get("is_captain") else "") + ("x3" if x["multiplier"] == 3 else "")) for x in pk["picks"] if x["multiplier"] > 0 and players.get(x["element"]) and players[x["element"]]["team"] in left_fx]
+                rows.append((r["rank"], r["entry_name"], r["total"], r["event_total"], pk.get("active_chip"), len(left), left))
+            print("LEFTTOPLAY", {teams[t]["short_name"]: o for t, o in left_fx.items()}, rows)
+    except Exception as e:
+        print("LEFTTOPLAY error", e)
     print("CHIPS_USED", ehist.get("chips"))
     print("GWHIST", [(r["event"], r["points"], r.get("event_transfers"), r.get("points_on_bench")) for r in ehist.get("current", [])])
     print("CHIPDEFS", [(c.get("name"), c.get("start_event"), c.get("stop_event"), c.get("number")) for c in boot.get("chips", [])])
