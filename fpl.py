@@ -561,6 +561,14 @@ def main():
             print("LEFTTOPLAY", {teams[t]["short_name"]: o for t, o in left_fx.items()}, rows)
     except Exception as e:
         print("LEFTTOPLAY error", e)
+    cnt = defaultdict(lambda: defaultdict(int))
+    for fx in fixtures:
+        if fx.get("event"):
+            cnt[fx["event"]][fx["team_h"]] += 1; cnt[fx["event"]][fx["team_a"]] += 1
+    dg = {g: [teams[t]["short_name"] for t, c in cnt[g].items() if c > 1] for g in range(cur_gw, 39)}
+    bl = {g: [teams[t]["short_name"] for t in teams if cnt[g].get(t, 0) == 0] for g in range(cur_gw, 39)}
+    unsched = [(teams[fx["team_h"]]["short_name"], teams[fx["team_a"]]["short_name"]) for fx in fixtures if not fx.get("event")]
+    print("DGW", {g: v for g, v in dg.items() if v}, "BLANK", {g: v for g, v in bl.items() if v}, "UNSCHEDULED", unsched)
     print("CHIPS_USED", ehist.get("chips"))
     print("GWHIST", [(r["event"], r["points"], r.get("event_transfers"), r.get("points_on_bench")) for r in ehist.get("current", [])])
     print("CHIPDEFS", [(c.get("name"), c.get("start_event"), c.get("stop_event"), c.get("number")) for c in boot.get("chips", [])])
