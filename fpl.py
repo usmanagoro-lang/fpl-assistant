@@ -569,6 +569,19 @@ def main():
     bl = {g: [teams[t]["short_name"] for t in teams if cnt[g].get(t, 0) == 0] for g in range(cur_gw, 39)}
     unsched = [(teams[fx["team_h"]]["short_name"], teams[fx["team_a"]]["short_name"]) for fx in fixtures if not fx.get("event")]
     print("DGW", {g: v for g, v in dg.items() if v}, "BLANK", {g: v for g, v in bl.items() if v}, "UNSCHEDULED", unsched)
+    runfx = defaultdict(list)
+    for fx in fixtures:
+        if fx.get("event") and next_gw <= fx["event"] <= next_gw + 6:
+            runfx[fx["team_h"]].append((fx["event"], teams[fx["team_a"]]["short_name"] + "(H)", fx["team_h_difficulty"]))
+            runfx[fx["team_a"]].append((fx["event"], teams[fx["team_h"]]["short_name"] + "(A)", fx["team_a_difficulty"]))
+    cands = [i for i, p in players.items() if p["element_type"] == 3 and p["now_cost"] <= 95 and model[i]["xmin"] >= 70 and p.get("status") == "a"]
+    rows = []
+    for i in cands:
+        p = players[i]; rf = sorted(runfx[p["team"]])
+        rows.append((round(V(i), 1), p["web_name"], teams[p["team"]]["short_name"], p["now_cost"] / 10, p["selected_by_percent"], p["total_points"], p["form"], round(sum(d for _, _, d in rf) / max(1, len(rf)), 2), " ".join(f"{o}{d}" for _, o, d in rf)))
+    rows.sort(reverse=True)
+    for r in rows[:18]:
+        print("MIDRUN", r)
     print("CHIPS_USED", ehist.get("chips"))
     print("GWHIST", [(r["event"], r["points"], r.get("event_transfers"), r.get("points_on_bench")) for r in ehist.get("current", [])])
     print("CHIPDEFS", [(c.get("name"), c.get("start_event"), c.get("stop_event"), c.get("number")) for c in boot.get("chips", [])])
