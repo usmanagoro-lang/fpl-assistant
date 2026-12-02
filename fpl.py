@@ -586,7 +586,7 @@ def main():
     topnow = sorted([i for i in players if model[i]["xmin"] >= 60 and players[i].get("status") == "a"], key=lambda i: -model[i]["proj"].get(g0x, 0))[:20]
     print("TOPGW", g0x, [(players[i]["web_name"], teams[players[i]["team"]]["short_name"], POS[players[i]["element_type"]], players[i]["now_cost"] / 10, players[i]["selected_by_percent"], model[i]["proj"].get(g0x), model[i]["xg90"], model[i]["xa90"], model[i]["xmin"], players[i]["form"]) for i in topnow])
     for pid, p in players.items():
-        if "ouattara" in p["web_name"].lower():
+        if "ouattara" in (p["web_name"] + p.get("second_name", "") + p.get("first_name", "")).lower() or p["web_name"].lower() == "dango":
             es = get(f"element-summary/{pid}/")
             hr = [(r["round"], r["minutes"], r["total_points"], r["goals_scored"], r["assists"], round(f(r.get("expected_goals")) + f(r.get("expected_assists")), 2)) for r in es["history"]][-8:]
             print("OUAT", p["web_name"], p["first_name"], teams[p["team"]]["short_name"], POS[p["element_type"]], p["now_cost"] / 10, p["selected_by_percent"], p["total_points"], p["form"], p.get("status"), p.get("news"), model[pid]["xmin"], model[pid]["xg90"], model[pid]["xa90"], [(g, model[pid]["proj"].get(g)) for g in gws], round(V(pid), 1), hr)
