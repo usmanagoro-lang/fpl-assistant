@@ -490,7 +490,7 @@ def main():
     open("site/index.html", "w", encoding="utf-8").write(out)
     json.dump(data, open("site/data.json", "w"))
     print("OK", data["team"], data["advice"])
-    extra_names = [x.lower() for x in os.environ.get("EXTRA", "Van Hecke,Trafford,Le Fée,Araujo,Barry,Evanilson,Kinsky,Hill,Lacey,Dorgu,Cunha,Fernandes,Ødegaard,McAtee,Mbeumo,Rudoni,Yeremy,Manzambi,Kudus,Semenyo,Saka,Palmer,Gordon,Wirtz,Raya,Rogers").split(",")]
+    extra_names = [x.lower() for x in os.environ.get("EXTRA", "Van Hecke,Trafford,Le Fée,Araujo,Barry,Evanilson,Kinsky,Hill,Lacey,Dorgu,Cunha,Fernandes,Ødegaard,McAtee,Mbeumo,Rudoni,Yeremy,Manzambi,Kudus,Semenyo,Saka,Palmer,Gordon,Wirtz,Raya,Rogers,Saliba,Gibbs-White,Silva,Gabriel").split(",")]
     ex = [prow(pid) for pid, p in players.items() if any(n in p["web_name"].lower() for n in extra_names)]
     rep = dict(deadlines=[(e["id"], e["deadline_time"]) for e in events if e["id"] in gws],
                squad=[{k: p[k] for k in ("name","team","pos","price","own","status","news","chance","xmin","fx","proj","val","pts","form","xg90","xa90")} for p in data["squad"]],
@@ -511,7 +511,7 @@ def main():
         print("LIVEPTS", lgw, lp.get("entry_history", {}).get("points"), lp.get("active_chip"), out)
     except Exception as e:
         print("LIVEPTS error", e)
-    for nmw in os.environ.get("DETAIL", "Tavernier,Gibbs-White,Barnes,Isak").split(","):
+    for nmw in os.environ.get("DETAIL", "Tavernier,Konsa,Saliba,Calafiori").split(","):
         pid = next((i for i, p in players.items() if p["web_name"] == nmw), None)
         if not pid:
             continue
