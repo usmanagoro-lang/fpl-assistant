@@ -10,8 +10,8 @@ import predict as PR
 
 BASE = "https://fantasy.premierleague.com/api/"
 TEAM_ID = int(os.environ.get("FPL_TEAM_ID", "4733331"))
-HORIZON = 5
-WEIGHTS = [1.0, 0.85, 0.72, 0.6, 0.5]          # how much each future GW counts
+HORIZON = 6
+WEIGHTS = [1.0, 0.85, 0.72, 0.6, 0.5, 0.42]          # how much each future GW counts
 DIFF_OWNERSHIP = 10.0                           # % owned below which a pick is a "differential"
 POS = {1: "GK", 2: "DEF", 3: "MID", 4: "FWD"}
 GOAL_PTS = {1: 10, 2: 6, 3: 5, 4: 4}
@@ -490,7 +490,7 @@ def main():
     open("site/index.html", "w", encoding="utf-8").write(out)
     json.dump(data, open("site/data.json", "w"))
     print("OK", data["team"], data["advice"])
-    extra_names = [x.lower() for x in os.environ.get("EXTRA", "Van Hecke,Trafford,Le Fée,Araujo,Barry,Evanilson,Kinsky,Hill,Lacey,Dorgu,Cunha,Fernandes,Ødegaard,McAtee,Mbeumo,Rudoni,Yeremy,Manzambi,Kudus,Semenyo,Saka,Palmer,Gordon,Wirtz,Raya,Rogers,Saliba,Gibbs-White,Silva,Gabriel").split(",")]
+    extra_names = [x.lower() for x in os.environ.get("EXTRA", "Van Hecke,Trafford,Le Fée,Araujo,Barry,Evanilson,Kinsky,Hill,Lacey,Dorgu,Cunha,Fernandes,Ødegaard,McAtee,Mbeumo,Rudoni,Yeremy,Manzambi,Kudus,Semenyo,Saka,Palmer,Gordon,Wirtz,Raya,Rogers,Saliba,Gibbs-White,Silva,Gabriel,Isak,Dango").split(",")]
     ex = [prow(pid) for pid, p in players.items() if any(n in p["web_name"].lower() for n in extra_names)]
     rep = dict(deadlines=[(e["id"], e["deadline_time"]) for e in events if e["id"] in gws],
                squad=[{k: p[k] for k in ("name","team","pos","price","own","status","news","chance","xmin","fx","proj","val","pts","form","xg90","xa90")} for p in data["squad"]],
@@ -590,6 +590,38 @@ def main():
             es = get(f"element-summary/{pid}/")
             hr = [(r["round"], r["minutes"], r["total_points"], r["goals_scored"], r["assists"], round(f(r.get("expected_goals")) + f(r.get("expected_assists")), 2)) for r in es["history"]][-8:]
             print("OUAT", p["web_name"], p["first_name"], teams[p["team"]]["short_name"], POS[p["element_type"]], p["now_cost"] / 10, p["selected_by_percent"], p["total_points"], p["form"], p.get("status"), p.get("news"), model[pid]["xmin"], model[pid]["xg90"], model[pid]["xa90"], [(g, model[pid]["proj"].get(g)) for g in gws], round(V(pid), 1), hr)
+    # ---- Free Hit optimiser: best 15 for each GW within budget ----
+    try:
+        import pulp
+        budget = int(eh.get("value", 1000)) + int(bank)
+        for g in gws:
+            pool = [i for i in players if players[i].get("status") in ("a", "d") and model[i]["proj"].get(g, 0) > 0.5]
+            pr = pulp.LpProblem("fh", pulp.LpMaximize)
+            x = {i: pulp.LpVariable(f"x{i}", cat="Binary") for i in pool}
+            st = {i: pulp.LpVariable(f"s{i}", cat="Binary") for i in pool}
+            cp = {i: pulp.LpVariable(f"c{i}", cat="Binary") for i in pool}
+            P = lambda i: model[i]["proj"].get(g, 0)
+            pr += pulp.lpSum(P(i) * (st[i] + cp[i]) + 0.05 * P(i) * x[i] for i in pool)
+            pr += pulp.lpSum(x.values()) == 15
+            pr += pulp.lpSum(st.values()) == 11
+            pr += pulp.lpSum(cp.values()) == 1
+            for i in pool:
+                pr += st[i] <= x[i]; pr += cp[i] <= st[i]
+            for k, n, lo, hi in ((1, 2, 1, 1), (2, 5, 3, 5), (3, 5, 2, 5), (4, 3, 1, 3)):
+                ids = [i for i in pool if players[i]["element_type"] == k]
+                pr += pulp.lpSum(x[i] for i in ids) == n
+                pr += pulp.lpSum(st[i] for i in ids) >= lo
+                pr += pulp.lpSum(st[i] for i in ids) <= hi
+            for t in teams:
+                pr += pulp.lpSum(x[i] for i in pool if players[i]["team"] == t) <= 3
+            pr += pulp.lpSum(players[i]["now_cost"] * x[i] for i in pool) <= budget
+            pr.solve(pulp.PULP_CBC_CMD(msg=0))
+            xi = [i for i in pool if st[i].value() > 0.5]
+            cap = [i for i in pool if cp[i].value() > 0.5]
+            tot = sum(P(i) for i in xi) + sum(P(i) for i in cap)
+            print("FHOPT", g, round(tot, 1), [players[i]["web_name"] for i in cap], [(players[i]["web_name"], round(P(i), 1)) for i in xi])
+    except Exception as e:
+        print("FHOPT error", e)
     print("CHIPS_USED", ehist.get("chips"))
     print("GWHIST", [(r["event"], r["points"], r.get("event_transfers"), r.get("points_on_bench")) for r in ehist.get("current", [])])
     print("CHIPDEFS", [(c.get("name"), c.get("start_event"), c.get("stop_event"), c.get("number")) for c in boot.get("chips", [])])
