@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install pulp
+      - run: pip install "pulp==2.9.0"
       - run: python fpl.py
         env:
           FPL_TEAM_ID: "4733331"
